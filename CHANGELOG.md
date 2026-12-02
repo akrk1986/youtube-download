@@ -2,6 +2,25 @@
 
 All notable changes to the main scripts (`main-yt-dlp.py`, `main-ertflix-series.py`, and their ERTFlix capture helpers) are documented in this file. Utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md); project-wide tooling/dependency history is in [CHANGELOG-Project.md](CHANGELOG-Project.md); the web-app history is in [webapp/CHANGELOG.md](webapp/CHANGELOG.md).
 
+## [2026-12-02-1645] - main scripts: style-review fixes
+
+### Fixed
+- **`--rerun` works from any folder.** `Data/last_url.txt` is now found next to `main-yt-dlp.py`, as
+  `Data/artists.json` already was. Before, it was relative to the current folder, so a run started
+  elsewhere read and wrote a different file.
+- `Data/last_url.txt` is read and written as UTF-8 (Windows defaulted to cp1252).
+
+### Changed
+- **One URL prompt.** The interactive prompt in `main-yt-dlp.py` (hard-coded 3 tries) and the one in
+  `validate_and_get_url` are replaced by a shared `prompt_for_url()` (`funcs_for_main_yt_dlp/url_validation.py`)
+  that uses `MAX_URL_RETRIES` and pluralizes "attempts remaining" with `count_noun`.
+- `main()` parses `--audio-format` with the same validating parser as the download step, instead of
+  splitting the string a second time.
+- `main-ertflix-series.py`: the `S<NN>E<NN>` code is built by one helper; a failure to mute the player
+  is logged at DEBUG instead of being swallowed; the embedded JS uses single quotes.
+- Style cleanups in both scripts: imports moved out of functions, keyword arguments, docstring order,
+  a redundant pylint disable removed. VERSION bumped to `2026-12-02-1645` in both scripts.
+
 ## [2026-11-24-1851] - ERTFlix capture script: token URL always first in the summary
 
 ### Fixed

@@ -2,6 +2,22 @@
 
 All notable project-wide changes — linters, type checkers, dependency/CVE bumps, security review, and the shared virtual environment — are documented in this file. Main-script history is in [CHANGELOG.md](CHANGELOG.md); utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md).
 
+## [2026-12-02-1645] - linter coverage and project_defs cleanup
+
+### Fixed
+- **pylint now lints `webapp-yt-dlp.py` and `Utils/main-fetch-mail-urls.py`.** They were missing from
+  `_PYLINT_ENTRY_POINTS` in `run-linters.py`, and `pylint .` skips hyphenated files. Both pass.
+- **`Tests-Standalone/fix-mp3-encoding*.py` find MP3 files case-insensitively** (`glob(..., case_sensitive=False)`).
+  They globbed `*.mp3` and `*.MP3`, which missed mixed case and, on Windows, found every file twice.
+
+### Changed
+- `EXCLUDED_DIRS` (`project_defs.py`) lists only folders that exist: `yt-audio-m4a`, `yt-audio-mp3`,
+  `yt-audio-flac` and `staging` removed.
+- `project_defs.py`: unused `FFMPEG_TIMEOUT_SECONDS` and `GLOB_*_FILES_UPPER` removed; every constant
+  has a type annotation.
+- `run-linters.py`: radon excludes `EXCLUDED_DIRS` (was `Beta/*` only); `ALL_TOOLS` reuses `_DEFAULT_SKIP`;
+  `build_cmd` has a full docstring; the usage text shows `./run-linters.py`.
+
 ## [2026-12-02-1541] - shared Claude skills
 
 ### Changed

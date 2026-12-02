@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Using yt-dlp, download videos from URL, and extract the MP3 files."""
-# pylint: disable=invalid-name
 import argparse
 import logging
 import os
@@ -15,23 +14,22 @@ from common_av.notifications import (GmailNotifier, NotificationData,
 from common_av.text import count_noun
 from common_linters.watch_state import gate_on_linter_freshness
 from funcs_audio_processing import cut_title_tags_in_videos
-from funcs_for_main_yt_dlp import (DownloadOptions,
-                                   cleanup_leftover_files, count_initial_files,
-                                   count_new_files, determine_audio_mode,
-                                   extract_audio_with_ytdlp,
+from funcs_for_main_yt_dlp import (DownloadOptions, cleanup_leftover_files,
+                                   count_initial_files, count_new_files,
+                                   determine_audio_mode, extract_audio_with_ytdlp,
                                    format_elapsed_time, generate_session_id,
                                    get_audio_dir_for_format, get_custom_date,
-                                   get_custom_metadata,
-                                   get_ytdlp_path,
-                                   get_ytdlp_version, organize_and_sanitize_files,
+                                   get_custom_metadata, get_ytdlp_path,
+                                   get_ytdlp_version, is_ertflix_token_url,
+                                   organize_and_sanitize_files,
                                    parse_and_validate_audio_formats,
                                    parse_arguments, process_audio_tags,
-                                   run_yt_dlp,
-                                   validate_and_get_url,
-                                   validate_list_chapters)
+                                   prompt_for_url, run_yt_dlp,
+                                   validate_and_get_url, validate_list_chapters)
 from funcs_video_info import (EmptyPlaylistError, are_chapters_supported,
                               are_playlists_supported, create_chapters_csv,
-                              detect_chapters, get_playlist_entries, is_playlist)
+                              detect_chapters, get_playlist_entries,
+                              get_timeout_for_url, is_playlist)
 from funcs_utils import FacebookLoginRequiredError, setup_logging
 from project_defs import VIDEO_OUTPUT_DIR
 
@@ -46,7 +44,9 @@ try:
 except ImportError:
     pass
 
-VERSION = '2026-11-24-1810'
+VERSION = '2026-12-02-1645'
+SCRIPT_DIR = Path(__file__).parent
+LAST_URL_FILE = SCRIPT_DIR / 'Data' / 'last_url.txt'
 
 logger = logging.getLogger(__name__)
 
@@ -66,35 +66,19 @@ def _resolve_url(args: argparse.Namespace, yt_dlp_exe: str) -> str:
         str: Resolved URL string
     """
     # Handle --rerun flag: load URL from previous run if requested
-    last_url_file = Path('Data') / 'last_url.txt'
     if args.rerun and not args.video_url:
-        if last_url_file.exists():
-            args.video_url = last_url_file.read_text().strip()
-            logger.info(f'Reusing URL from previous run: {args.video_url}')
-        else:
-            logger.error('No previous URL found in Data/last_url.txt')
+        if not LAST_URL_FILE.exists():
+            logger.error(f'No previous URL found in {LAST_URL_FILE}')
             sys.exit(1)
+        args.video_url = LAST_URL_FILE.read_text(encoding='utf-8').strip()
+        logger.info(f'Reusing URL from previous run: {args.video_url}')
 
     # In interactive mode, prompt for URL
     if not args.video_url:
-        from funcs_video_info import validate_video_url  # pylint: disable=import-outside-toplevel
-        for attempt in range(3):  # MAX_URL_RETRIES
-            url_input = input('Enter the YouTube URL: ').strip()
-            is_valid, error_msg = validate_video_url(url=url_input)
-            if is_valid:
-                args.video_url = url_input
-                break
-            logger.error(f'Invalid URL: {error_msg}')
-            if attempt < 2:
-                logger.info(f'Please try again ({2 - attempt} attempts remaining)')
-            else:
-                logger.error('Maximum retry attempts reached. Exiting.')
-                sys.exit(1)
+        args.video_url = prompt_for_url()
 
     # Determine timeout from ORIGINAL URL before resolution
     # This ensures ERTFlix URLs get the correct timeout even after CDN resolution
-    from funcs_for_main_yt_dlp import is_ertflix_token_url  # pylint: disable=import-outside-toplevel
-    from funcs_video_info import get_timeout_for_url  # pylint: disable=import-outside-toplevel
     if is_ertflix_token_url(url=args.video_url) and args.video_download_timeout is None:
         original_timeout = get_timeout_for_url(url=args.video_url)
         args.video_download_timeout = original_timeout
@@ -104,8 +88,8 @@ def _resolve_url(args: argparse.Namespace, yt_dlp_exe: str) -> str:
     resolved_url = validate_and_get_url(provided_url=args.video_url, ytdlp_path=Path(yt_dlp_exe))
 
     # Save URL for future --rerun
-    last_url_file.parent.mkdir(exist_ok=True)
-    last_url_file.write_text(resolved_url)
+    LAST_URL_FILE.parent.mkdir(exist_ok=True)
+    LAST_URL_FILE.write_text(resolved_url, encoding='utf-8')
 
     return resolved_url
 
@@ -122,26 +106,26 @@ def _build_notifiers() -> tuple[list[NotificationHandler], str]:
     if notifications_enabled in ('', 'N', 'NO'):
         logger.info('Notifications disabled (NOTIFICATIONS env var: empty/N/NO)')
     elif notifications_enabled == 'S':
-        _slack = SlackNotifier(webhook_url=SLACK_WEBHOOK)
-        if _slack.is_configured():
-            notifiers.append(_slack)
+        slack = SlackNotifier(webhook_url=SLACK_WEBHOOK)
+        if slack.is_configured():
+            notifiers.append(slack)
             logger.debug('Slack notifications enabled (Gmail disabled)')
         else:
             logger.warning('Slack requested but not configured')
     elif notifications_enabled == 'G':
-        _gmail = GmailNotifier(gmail_params=GMAIL_PARAMS)
-        if _gmail.is_configured():
-            notifiers.append(_gmail)
+        gmail = GmailNotifier(gmail_params=GMAIL_PARAMS)
+        if gmail.is_configured():
+            notifiers.append(gmail)
             logger.debug('Gmail notifications enabled (Slack disabled)')
         else:
             logger.warning('Gmail requested but not configured')
     elif notifications_enabled == 'ALL':
-        _slack = SlackNotifier(webhook_url=SLACK_WEBHOOK)
-        if _slack.is_configured():
-            notifiers.append(_slack)
-        _gmail = GmailNotifier(gmail_params=GMAIL_PARAMS)
-        if _gmail.is_configured():
-            notifiers.append(_gmail)
+        slack = SlackNotifier(webhook_url=SLACK_WEBHOOK)
+        if slack.is_configured():
+            notifiers.append(slack)
+        gmail = GmailNotifier(gmail_params=GMAIL_PARAMS)
+        if gmail.is_configured():
+            notifiers.append(gmail)
         if notifiers:
             logger.debug('Both Slack and Gmail notifications enabled')
     else:
@@ -188,7 +172,7 @@ def _send_completion_notification(
         notif_msg_suffix: Optional suffix for notification messages
         failure_reason: Error message (only for failure status)
     """
-    elapsed_time = format_elapsed_time(time.time() - start_time)
+    elapsed_time = format_elapsed_time(seconds=time.time() - start_time)
     video_count, audio_count = count_new_files(
         only_audio=only_audio, need_audio=need_audio,
         audio_formats=audio_formats,
@@ -233,7 +217,7 @@ def _check_playlist(url: str) -> tuple[bool, int | None]:
     except RuntimeError as exc:
         logger.debug(f'Could not enumerate playlist size: {exc}')
         return True, None
-    logger.info(f'Playlist contains {count_noun(playlist_count, "video")}')
+    logger.info(f'Playlist contains {count_noun(count=playlist_count, noun="video")}')
     return True, playlist_count
 
 
@@ -286,8 +270,15 @@ def _detect_chapters_or_exit(args: argparse.Namespace, yt_dlp_exe: str,
 
 def _execute_main(args: argparse.Namespace, args_dict: dict[str, str], session_id: str,
                   notifiers: list[NotificationHandler] | None = None, notif_msg_suffix: str = '') -> None:
-    """Execute the main download logic."""
+    """Execute the main download logic.
 
+    Args:
+        args: The parsed arguments (video_url is replaced by the resolved URL).
+        args_dict: The arguments as a dict, for the start notification.
+        session_id: Session identifier for the notifications.
+        notifiers: Notification handlers (None or empty = no notifications).
+        notif_msg_suffix: Optional suffix for notification messages.
+    """
     audio_formats = parse_and_validate_audio_formats(audio_format_str=args.audio_format)
     validate_list_chapters(args=args)
     need_audio = determine_audio_mode(args=args, audio_formats=audio_formats)
@@ -297,8 +288,7 @@ def _execute_main(args: argparse.Namespace, args_dict: dict[str, str], session_i
     ytdlp_version = get_ytdlp_version(ytdlp_path=yt_dlp_exe)
 
     # Handle artists.json path relative to script location, not current working directory
-    script_dir = Path(__file__).parent
-    artists_json = script_dir / 'Data' / 'artists.json'
+    artists_json = SCRIPT_DIR / 'Data' / 'artists.json'
     if not artists_json.exists():
         logger.error(f"Artists database not found at '{artists_json}'")
         logger.error('Please ensure file exists in the project directory')
@@ -443,7 +433,7 @@ def main() -> None:
     session_id = generate_session_id()
     start_time = time.time()
 
-    audio_formats = [fmt.strip() for fmt in args.audio_format.split(',')]
+    audio_formats = parse_and_validate_audio_formats(audio_format_str=args.audio_format)
     initial_video_count, initial_audio_count = count_initial_files(
         only_audio=args.only_audio, with_audio=args.with_audio, audio_formats=audio_formats,
     )

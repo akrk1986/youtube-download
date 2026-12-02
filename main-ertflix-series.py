@@ -47,18 +47,32 @@ from funcs_ertflix_automation import (DEFAULT_PROFILE_DIR, KNOWN_PROGRAMS,
 from funcs_ertflix_automation.api_metadata import ApiMetadataStore
 from funcs_ertflix_automation.errors import BackToSeasons
 from funcs_ertflix_automation.episode_scraper import discover_episodes
+from funcs_ertflix_automation.handoff import build_ytdlp_argv
 from funcs_ertflix_automation.player_scraper import (click_episode_play,
                                                      extract_player_info)
 from funcs_ertflix_automation.season_scraper import discover_seasons, select_season
-from funcs_ertflix_automation.handoff import build_ytdlp_argv
 from funcs_utils import setup_logging
 from project_defs import VALID_OTHER_DOMAINS
 
-VERSION = '2026-11-24-1837'
+VERSION = '2026-12-02-1645'
 DEBUG_DOM_DIR = Path('Logs')
 URL_PREFIX_RE = re.compile(r'https?://', re.IGNORECASE)
 
 logger = logging.getLogger(__name__)
+
+
+def _episode_code(chosen_season: Season | None, chosen_episode: Episode) -> str:
+    """Return the episode's ``S<NN>E<NN>`` code (season 1 when the page has no season selector).
+
+    Args:
+        chosen_season: Selected season (None when the page has no season selector).
+        chosen_episode: Selected episode.
+
+    Returns:
+        str: The code, e.g. ``S03E02``.
+    """
+    season_num = chosen_season.index if chosen_season is not None else 1
+    return f'S{season_num:02d}E{chosen_episode.index:02d}'
 
 
 def _pick_season_and_episode(
@@ -170,8 +184,7 @@ def _execute_handoff(  # pylint: disable=too-many-arguments
         passthrough = ['--date', chosen_episode.broadcast, *passthrough]
         logger.info(f'Using date tag: {chosen_episode.broadcast}')
     if program_label:
-        season_num = chosen_season.index if chosen_season is not None else 1
-        title_str = f'{program_label} S{season_num:02d}E{chosen_episode.index:02d}'
+        title_str = f'{program_label} {_episode_code(chosen_season=chosen_season, chosen_episode=chosen_episode)}'
         passthrough = ['--title', title_str, *passthrough]
         env_overrides['NOTIF_MSG'] = title_str
         logger.info(f'Using title and NOTIF_MSG: {title_str!r}')
@@ -198,12 +211,12 @@ def _execute_handoff(  # pylint: disable=too-many-arguments
 def parse_arguments(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
     """Parse known args and collect unknown args for pass-through.
 
-    Args:
-        argv: Arguments to parse (defaults to sys.argv[1:]).
-
     The optional series URL is taken out of ``argv`` (first ``http(s)://`` token)
     before argparse runs. An optional positional would otherwise swallow the value
     of a forwarded flag, e.g. ``mp3`` in ``--audio-format mp3``.
+
+    Args:
+        argv: Arguments to parse (defaults to sys.argv[1:]).
 
     Returns:
         tuple[argparse.Namespace, list[str]]: Parsed args (``series_url`` is None
@@ -302,9 +315,8 @@ def main() -> int:
                 page=session.page, seasons=seasons, metadata=session.metadata,
                 oldest_first=oldest_first,
             )
-            season_num = chosen_season.index if chosen_season is not None else 1
-            logger.info(f'Selected S{season_num:02d}E{chosen_episode.index:02d}: '
-                        f'{chosen_episode.title}')
+            episode_code = _episode_code(chosen_season=chosen_season, chosen_episode=chosen_episode)
+            logger.info(f'Selected {episode_code}: {chosen_episode.title}')
 
             token_url = click_episode_play(
                 page=session.page,
@@ -316,14 +328,13 @@ def main() -> int:
             if args.get_info or args.debug_dom_player:
                 try:
                     session.page.evaluate('''() => {
-                        document.querySelectorAll("video").forEach(v => v.muted = true);
+                        document.querySelectorAll('video').forEach(v => v.muted = true);
                         new MutationObserver(() => {
-                            document.querySelectorAll("video").forEach(v => v.muted = true);
+                            document.querySelectorAll('video').forEach(v => v.muted = true);
                         }).observe(document.body, { childList: true, subtree: true });
-                    }'''
-                    )
-                except Exception:  # noqa: BLE001  # nosec B110
-                    pass
+                    }''')
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug(f'Could not mute the player video: {exc}')
 
             if args.debug_dom_player:
                 dump_path = dump_debug_dom(page=session.page, out_dir=DEBUG_DOM_DIR)
@@ -337,7 +348,7 @@ def main() -> int:
                 extract_player_info(page=session.page, out_file=info_file)
                 print('─' * 60)
                 print('Episode info from player:')
-                _print_info_file(info_file)
+                _print_info_file(path=info_file)
                 print('─' * 60)
     except KeyboardInterrupt:
         logger.info('Cancelled by user.')

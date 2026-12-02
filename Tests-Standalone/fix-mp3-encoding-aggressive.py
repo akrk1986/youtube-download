@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.append('..')
 
 from mutagen.id3 import ID3, ID3NoHeaderError, TIT2, TPE1, TPE2, TALB, TDRC, TRCK
-from project_defs import GLOB_MP3_FILES, GLOB_MP3_FILES_UPPER
+from project_defs import GLOB_MP3_FILES
 import logging
 
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
@@ -98,9 +98,9 @@ def fix_mp3_files_in_folder(folder_path: Path, recursive: bool = False) -> dict:
     summary = {'fixed': 0, 'skipped': 0, 'errors': []}
 
     if recursive:
-        mp3_files = list(folder_path.rglob(GLOB_MP3_FILES)) + list(folder_path.rglob(GLOB_MP3_FILES_UPPER))
+        mp3_files = list(folder_path.rglob(GLOB_MP3_FILES, case_sensitive=False))
     else:
-        mp3_files = list(folder_path.glob(GLOB_MP3_FILES)) + list(folder_path.glob(GLOB_MP3_FILES_UPPER))
+        mp3_files = list(folder_path.glob(GLOB_MP3_FILES, case_sensitive=False))
 
     if not mp3_files:
         logger.warning(f'No MP3 files found in {folder_path}')

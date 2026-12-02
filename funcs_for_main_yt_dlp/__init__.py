@@ -35,7 +35,7 @@ from funcs_for_main_yt_dlp.file_organization import (
     get_audio_dir_for_format,
     organize_and_sanitize_files,
 )
-from funcs_for_main_yt_dlp.url_validation import validate_and_get_url
+from funcs_for_main_yt_dlp.url_validation import prompt_for_url, validate_and_get_url
 from funcs_for_main_yt_dlp.utilities import (
     determine_audio_mode,
     format_elapsed_time,
@@ -58,6 +58,7 @@ __all__ = [
     'get_ffmpeg_path',
     'quote_if_needed',
     # URL validation
+    'prompt_for_url',
     'validate_and_get_url',
     # File organization
     'organize_and_sanitize_files',

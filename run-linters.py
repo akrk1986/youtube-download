@@ -6,11 +6,11 @@ Generic machinery lives in ``common_linters.linters_funcs``; this script only de
 project-specific tool set and per-tool commands.
 
 Usage:
-    python run-linters.py --tool <name> [<name> ...]     Run one or more tools, show a PASS/FAIL summary
-    python run-linters.py --tool <name> --group-by-files Run tool(s), group output by file
-    python run-linters.py --group-by-files               Run all tools, group output by file
-    python run-linters.py --list                         Print all tool names (one per line)
-    python run-linters.py                                Run all tools (raw output + PASS/FAIL summary, radon excluded)
+    ./run-linters.py --tool <name> [<name> ...]     Run one or more tools, show a PASS/FAIL summary
+    ./run-linters.py --tool <name> --group-by-files Run tool(s), group output by file
+    ./run-linters.py --group-by-files               Run all tools, group output by file
+    ./run-linters.py --list                         Print all tool names (one per line)
+    ./run-linters.py                                Run all tools (raw output + PASS/FAIL summary, radon excluded)
 """
 
 import re
@@ -30,22 +30,34 @@ TOOLS = [t for t in LINTER_TOOLS if t not in _FULLY_EXCLUDED and t not in _DEFAU
 # skylos (slow) and radon/freshness (informational) are excluded from default runs; all stay
 # opt-in via --tool <name>. freshness: outdated packages with release age + upgrade scripts
 # (needs network; fails only on a CVE with a Stable, installable fix; post-processed by common_linters.run_freshness).
-ALL_TOOLS = TOOLS + ['skylos', 'radon', 'freshness']
+ALL_TOOLS = [*TOOLS, *sorted(_DEFAULT_SKIP), 'radon', 'freshness']
 
 # Hyphenated entry-point scripts. `pylint .` discovers files by directory traversal and skips
 # hyphenated ones (they aren't importable submodules), so they must be passed as explicit file
 # paths. Their module-name C0103 is suppressed by [tool.pylint.basic] module-naming-style = "any";
 # every other check still applies. Snake-case scripts are already covered by the `.` traversal.
 _PYLINT_ENTRY_POINTS = [
-    'main-ertflix-series.py', 'main-yt-dlp.py', 'run-linters.py',
-    'Utils/install-git-hooks.py', 'Utils/main-get-artists-from-trello.py',
-    'Utils/main-suggest-boost.py',
+    'main-ertflix-series.py', 'main-yt-dlp.py', 'run-linters.py', 'webapp-yt-dlp.py',
+    'Utils/install-git-hooks.py', 'Utils/main-fetch-mail-urls.py',
+    'Utils/main-get-artists-from-trello.py', 'Utils/main-suggest-boost.py',
 ]
 
 
 # pylint: disable-next=too-many-branches,too-many-return-statements
 def build_cmd(name: str, root: Path) -> tuple[list[str], bool]:
-    """Return (command_args, always_pass) for the given tool name."""
+    """Return the command line for a tool, and whether the tool always counts as passing.
+
+    Args:
+        name: The tool name, one of ALL_TOOLS.
+        root: The project root folder.
+
+    Returns:
+        tuple[list[str], bool]: The command arguments, and True when the tool is informational
+            (its exit code never fails the run).
+
+    Raises:
+        ValueError: When the tool name is unknown.
+    """
     if name == 'ruff':
         return ['ruff', 'check', '.'], False
     if name == 'mypy':
@@ -83,14 +95,15 @@ def build_cmd(name: str, root: Path) -> tuple[list[str], bool]:
             cmd.extend(['--exclude-folder', folder])
         return cmd, False
     if name == 'radon':
-        return ['radon', 'cc', '.', '-n', 'C', '--exclude', '*.venv*,Beta/*'], True
+        exclude_str = ','.join(['*.venv*'] + [f'{d}/*' for d in EXCLUDED_DIRS])
+        return ['radon', 'cc', '.', '-n', 'C', '--exclude', exclude_str], True
     if name == 'freshness':
         # Informational: list installed packages with a newer (stable) release on PyPI. Mirrors what
         # `pip-compile --upgrade` can actually move (pre-releases excluded). always_pass=True.
         # JSON output is post-processed by run_freshness() (age column, upgrade-script generation).
         return [sys.executable, '-m', 'pip', 'list', '--outdated', '--format=json'], True
     if name == 'pyupgrade':
-        py_files = collect_py_files(root, EXCLUDED_DIRS)
+        py_files = collect_py_files(root=root, excluded=EXCLUDED_DIRS)
         return ['pyupgrade', '--py311-plus'] + py_files, False
     if name == 'eslint':
         return ['node', str(root / 'node_modules' / 'eslint' / 'bin' / 'eslint.js'), 'JS-files/'], False
