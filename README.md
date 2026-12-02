@@ -816,7 +816,7 @@ which ffmpeg
 
 ### Enable the Git Pre-Commit Hook (optional, once per clone)
 
-A tracked git hook lints staged `.py`/`.js` changes with the canonical linters before each commit. Enable it once per clone:
+A tracked git hook lints staged Python/JS/TS changes with the canonical linters before each commit. It also runs eslint and jshint, but only when the commit includes a JS/TS file. Enable it once per clone:
 
 ```bash
 ./Utils/install-git-hooks.py              # enable  (sets core.hooksPath=git-hooks)

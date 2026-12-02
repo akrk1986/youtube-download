@@ -2,6 +2,20 @@
 
 All notable project-wide changes — linters, type checkers, dependency/CVE bumps, security review, and the shared virtual environment — are documented in this file. Main-script history is in [CHANGELOG.md](CHANGELOG.md); utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md).
 
+## [2026-12-02-1446] - pre-commit hook lints staged JS/TS; shared AGENTS.md
+
+### Changed
+- **The pre-commit hook lints JS/TS with eslint and jshint**, but only when the commit stages a JS/TS file
+  (`.js .mjs .cjs .jsx .ts .mts .cts .tsx`, any case; files in `EXCLUDED_DIRS` do not count) and only when
+  this repo's `run-linters.py --list` offers them. A commit without JS/TS runs the Python linters as before.
+  Before, JS was staged-file-aware but eslint/jshint were never in the hook's blocking set.
+- `.ts`-only commits now trigger the hook (before, only `.py`/`.js` did).
+- Needs `common-av` 1.3.9 (`JS_LINTER_TOOLS` / `JS_TS_SUFFIXES`).
+- **`CLAUDE.md` imports the shared `../AGENTS.md`** (`@../AGENTS.md` at the top): environment, cross-repo
+  relations, Python and JavaScript conventions and working rules for the four sibling repos. The file lives
+  untracked in the parent `PycharmProjects/` directory; see its `CHANGELOG.md` there.
+- Docs: `CLAUDE.md` and `README.md` describe the JS/TS step of the hook.
+
 ## [2026-11-24-1924] - python-multipart pin to 0.0.34
 
 ### Changed

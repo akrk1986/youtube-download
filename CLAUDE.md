@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+Shared rules for the sibling audio/video repos (environment, conventions, working rules):
+@../AGENTS.md
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
@@ -835,7 +838,7 @@ When asked to "run linters" or "lint the code", Claude should:
 
 ### Git Pre-Commit Hook
 
-A tracked git hook lints staged `.py`/`.js` changes with the canonical linters before each commit. Enable it once per clone (`.git` is shared between WSL and Windows, so one install covers both):
+A tracked git hook lints staged Python/JS/TS changes with the canonical linters before each commit (eslint and jshint run only when the commit stages a JS/TS file). Enable it once per clone (`.git` is shared between WSL and Windows, so one install covers both):
 
 ```bash
 ./Utils/install-git-hooks.py              # enable  (sets core.hooksPath=git-hooks)
@@ -843,5 +846,5 @@ A tracked git hook lints staged `.py`/`.js` changes with the canonical linters b
 ```
 
 - `git-hooks/pre-commit` — POSIX `sh` shim selecting the shared per-OS venv; prepends its bin to `PATH` (hooks run without the venv activated).
-- `git-hooks/pre_commit_lint.py` — runs `CANONICAL_LINTER_TOOLS` (ruff, mypy, bandit, pydoclint, pylint, vulture, pyupgrade) via `run-linters.py`; **skips** commits that touch only docs or only a `VERSION = ...` line; exits 1 (blocks) on any failure. Bypass with `git commit --no-verify`.
+- `git-hooks/pre_commit_lint.py` — runs `CANONICAL_LINTER_TOOLS` (ruff, mypy, bandit, pydoclint, pylint, vulture, pyupgrade) via `run-linters.py`, plus `JS_LINTER_TOOLS` (eslint, jshint) when a staged file has a JS/TS suffix (`JS_TS_SUFFIXES`, case-insensitive; files in `EXCLUDED_DIRS` such as `JS-files-diag/` do not count); **skips** commits that touch only docs or only a `VERSION = ...` line; exits 1 (blocks) on any failure. Bypass with `git commit --no-verify`.
 - The hook is **not active until installed** — `core.hooksPath` is a per-clone setting.
