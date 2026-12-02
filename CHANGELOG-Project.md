@@ -2,6 +2,15 @@
 
 All notable project-wide changes — linters, type checkers, dependency/CVE bumps, security review, and the shared virtual environment — are documented in this file. Main-script history is in [CHANGELOG.md](CHANGELOG.md); utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md).
 
+## [2026-12-02-1541] - shared Claude skills
+
+### Changed
+- **The 5 `python-*` Claude skills are no longer committed here.** They moved to the shared
+  `../.claude/skills/` and are linked into `.claude/skills/` by `../link-skills.sh`; the links are
+  gitignored. See `AGENTS.md`, "Claude skills".
+  `nicegui` and the UI skills (`impeccable`, `audit`, `clarify`, `critique`, `optimize`) are linked too.
+- `.claude/settings.json` (new, committed) turns off the account-synced `anthropic-skills:nicegui` with `skillOverrides`, so only the shared `nicegui` is listed.
+
 ## [2026-12-02-1446] - pre-commit hook lints staged JS/TS; shared AGENTS.md
 
 ### Changed
