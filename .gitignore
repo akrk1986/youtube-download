@@ -72,15 +72,11 @@ package-lock.json
 # --- Dupe-inspection cover-art collages (main-inspect-dupe-groups.py) ---
 Dupes-images/
 
-# Shared Claude skills: symlinks into ../.claude/skills, created by ../link-skills.sh (not committed)
-/.claude/skills/audit
-/.claude/skills/clarify
-/.claude/skills/critique
-/.claude/skills/impeccable
-/.claude/skills/nicegui
-/.claude/skills/optimize
-/.claude/skills/python-anti-patterns
-/.claude/skills/python-code-style
-/.claude/skills/python-design-patterns
-/.claude/skills/python-security
-/.claude/skills/python-type-safety
+# Shared Claude skills: symlinks into ../.claude/skills, created by ../link-skills.sh (not committed).
+# One pattern covers every linked skill, including ones added to the script later. To commit a
+# repo-specific skill, add a "!/.claude/skills/<name>" exception below.
+/.claude/skills/*
+
+# Claude Code settings: settings.local.json is committed too. The "!" overrides the global
+# git ignore (~/.config/git/ignore), which excludes it everywhere else.
+!/.claude/settings.local.json

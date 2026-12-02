@@ -2,6 +2,15 @@
 
 All notable project-wide changes — linters, type checkers, dependency/CVE bumps, security review, and the shared virtual environment — are documented in this file. Main-script history is in [CHANGELOG.md](CHANGELOG.md); utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md).
 
+## [2026-12-02-1721] - .gitignore: one pattern for the skill links; commit settings.local.json
+
+### Changed
+- **`.gitignore` ignores the shared skill links with one pattern, `/.claude/skills/*`,** instead of one
+  line per skill. A skill added to `../link-skills.sh` later is ignored without a `.gitignore` edit.
+  A repo-specific skill can still be committed with a `!/.claude/skills/<name>` exception.
+- **`.claude/settings.local.json` is committed.** `.gitignore` has a `!/.claude/settings.local.json`
+  exception, which overrides the global git ignore that excludes it.
+
 ## [2026-12-02-1645] - linter coverage and project_defs cleanup
 
 ### Fixed
