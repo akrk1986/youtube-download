@@ -2,6 +2,14 @@
 
 All notable project-wide changes — linters, type checkers, dependency/CVE bumps, security review, and the shared virtual environment — are documented in this file. Main-script history is in [CHANGELOG.md](CHANGELOG.md); utility-script history is in [CHANGELOG-Utils.md](CHANGELOG-Utils.md).
 
+## [2026-12-02-1732] - never commit .claude/settings.local.json
+
+### Changed
+- **`.claude/settings.local.json` is no longer committed.** It is untracked (the local copy is kept)
+  and `.gitignore` now ignores it with `/.claude/settings.local.json`, replacing the `!` exception added
+  in 2026-12-02-1721. Claude Code saves approved command lines in this file, which can hold secrets such
+  as the Slack webhook from `git_excluded.py`.
+
 ## [2026-12-02-1721] - .gitignore: one pattern for the skill links; commit settings.local.json
 
 ### Changed

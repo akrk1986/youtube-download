@@ -77,6 +77,6 @@ Dupes-images/
 # repo-specific skill, add a "!/.claude/skills/<name>" exception below.
 /.claude/skills/*
 
-# Claude Code settings: settings.local.json is committed too. The "!" overrides the global
-# git ignore (~/.config/git/ignore), which excludes it everywhere else.
-!/.claude/settings.local.json
+# Claude Code machine-local settings: never committed. Claude Code saves approved command
+# lines here, which can hold secrets (e.g. the Slack webhook from git_excluded.py).
+/.claude/settings.local.json
